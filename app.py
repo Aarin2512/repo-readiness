@@ -18,15 +18,33 @@ if response.status_code == 200:
 
     files_response = requests.get(url + "/contents", timeout=10)
     has_readme = False
+    has_dependencies = False
+    has_tests = False
     if files_response.status_code == 200:
         items = files_response.json()
         for item in items:
             print(item["name"])
-            if item["name"].lower() == "readme.md":
+            dependency_files = ["requirements.txt", "package.json", "pom.xml"]
+
+            if item["name"].lower() in dependency_files:
+                has_dependencies = True
+                
+
+            elif item["name"].lower() in ["test", "tests"] and item["type"] == "dir":
+                has_tests = True
+                
+
+            elif item["name"].lower() == "readme.md":
                 has_readme = True
-                print(has_readme)
-            else:
-                print("No readme file present")
+
+
+        print("\nReadiness check")
+        print("README:", "Yes" if has_readme else "No")
+        print("Dependencies:", "Yes" if has_dependencies else "No")
+        print("Tests:", "Yes" if has_tests else "No")
+           
+
+            
     
         
 else:
