@@ -73,8 +73,24 @@ if response.status_code == 200:
 
 
         print(f"\nScore: {score}/100")
+
+        commits_response = requests.get(url + "/commits", timeout=10)
+
+        short_count = 0
+        
+        if commits_response.status_code == 200:
+            commits = commits_response.json()
+            for c in commits:
+                if len(c["commit"]["message"])<10:
+                    short_count +=1
             
-    
+            print(f"Number of commits this checked: {len(commits)}" )
+            print(f"Short messages(under 10 characters): {short_count}")
+        
+        else:
+            print("Could not get commits. Error:", commits_response.status_code)
+            
+        
         
 else:
     print("Could not get the repo. Error:", response.status_code)
