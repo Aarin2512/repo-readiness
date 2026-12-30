@@ -42,8 +42,37 @@ if response.status_code == 200:
         print("README:", "Yes" if has_readme else "No")
         print("Dependencies:", "Yes" if has_dependencies else "No")
         print("Tests:", "Yes" if has_tests else "No")
-           
 
+        score = 0
+        nextSteps = []
+
+        if has_readme:
+            score += 40
+
+        else:
+            nextSteps.append("Add a README explanation to make your repo better")
+
+
+        if has_dependencies:
+            score += 25
+        
+        else:
+            nextSteps.append("Add dependencies to make your repo better")
+        
+        if has_tests:
+            score += 35
+        
+        else:
+            nextSteps.append("Add a tests folder to check that your code works")
+
+        if nextSteps == []:
+            print("Your file is perfect for now")
+        else:
+            print("A suggestion for you " + nextSteps[0])
+
+
+
+        print(f"\nScore: {score}/100")
             
     
         
