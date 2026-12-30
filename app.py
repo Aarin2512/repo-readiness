@@ -1,4 +1,9 @@
 import requests
+from dotenv import load_dotenv
+from google import genai
+
+load_dotenv(override=True)
+client = genai.Client()
 
 owner = input("Github username: ")
 repo = input("Repo name: ")
@@ -73,6 +78,39 @@ if response.status_code == 200:
 
 
         print(f"\nScore: {score}/100")
+
+        code_text = ""
+        files_read = 0
+
+        for item in items:
+            if item["type"] == "file" and item["name"].endswith((".py", ".java", ".js")):
+                file_response = requests.get(item["download_url"], timeout=10)
+
+                if file_response.status_code == 200:
+                    code_text += f"\n\nFile: {item['name']}\n{file_response.text[:3000]}"
+                    files_read += 1
+            if files_read == 3:
+                break
+
+        if files_read == 0:
+            print("No code files found in the top folder.")
+        else:
+            prompt = f"""Ask 3 short interview questions about this code. 
+            Mention the file name in each question. Use simple English. {code_text}"""
+
+            try:
+                ai_response = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt
+                )
+                print("\nQuestions for you:")
+                print(ai_response.text)
+            except Exception as error:
+                print("\nThe AI is unavailable right now. Sample questions:")
+                print("1. What problem does your project solve?")
+                print("2. Which part was hardest to build, and why?")
+                print("3. What would you improve next?")
+                print("Reason:", error)
 
         commits_response = requests.get(url + "/commits", timeout=10)
 
