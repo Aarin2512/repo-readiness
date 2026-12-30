@@ -9,9 +9,25 @@ response = requests.get(url, timeout = 10)
 
 if response.status_code == 200:
     data = response.json()
+    
     print("Name:", data["name"])
     print("Language:", data["language"])
     print("Description:", data["description"])
+    print("Last updated", data["updated_at"])
+
+
+    files_response = requests.get(url + "/contents", timeout=10)
+    has_readme = False
+    if files_response.status_code == 200:
+        items = files_response.json()
+        for item in items:
+            print(item["name"])
+            if item["name"].lower() == "readme.md":
+                has_readme = True
+                print(has_readme)
+            else:
+                print("No readme file present")
     
+        
 else:
     print("Could not get the repo. Error:", response.status_code)
