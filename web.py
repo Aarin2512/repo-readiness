@@ -65,8 +65,11 @@ if st.button("Check"):
             if code_text:
                 try:
                     with st.spinner("Writing questions..."):
-                        reply = ask_ai("Ask 3 short questions about this code, one per line, "
-                                       "mentioning the file name. No introduction.\n" + code_text)
+                        reply = ask_ai("Ask 4 short questions about this code, one per line, "
+                                       "mentioning the file name. The 4th must ask how the student "
+                                       "would rebuild one part of it in Java. "
+                                       "Every question must end with a question mark. "
+                                       "No introduction.\n" + code_text)
                     for line in reply.text.splitlines():
                         if line.strip().endswith("?"):
                             questions.append(line.strip())
@@ -77,7 +80,8 @@ if st.button("Check"):
                 st.warning("AI questions are unavailable. Showing sample questions.")
                 questions = ["What problem does your project solve?",
                              "Which part was hardest to build, and why?",
-                             "What would you improve next?"]
+                             "What would you improve next?",
+                             "How would you build one part of this project in Java?"]
 
             for i in range(10):
                 st.session_state.pop(f"answer_{i}", None)
@@ -103,12 +107,22 @@ if st.button("Check"):
             else:
                 next_step = "All basic checks passed."
 
+            commits = []
+            commits_response = requests.get(url + "/commits", timeout=10)
+            if commits_response.status_code == 200:
+                for c in commits_response.json()[:5]:
+                    message = c["commit"]["message"].splitlines()[0]
+                    commits.append(f"{c['sha'][:7]}: {message}")
+
+
             st.session_state["brief"] = {
                 "score": score,
                 "README": has_readme,
                 "Dependencies": has_dependencies,
                 "Tests": has_tests,
-                "next": next_step
+                "next": next_step,
+                "files": [item["name"] for item in files_response.json()],
+                "commits": commits
             }
         else:
             st.error(f"Could not read the repo. Error: {files_response.status_code}")
@@ -121,6 +135,12 @@ if "brief" in st.session_state:
     for name in ["README", "Dependencies", "Tests"]:
         st.write(name, "✅" if brief[name] else "❌")
     st.info(brief["next"])
+
+    st.subheader("Evidence")
+    st.write("Top-level files checked:", ", ".join(brief["files"]))
+    st.write("Latest commits:")
+    for commit in brief["commits"]:
+        st.text(commit)
 
 
 for i, question in enumerate(st.session_state.get("questions", [])):
