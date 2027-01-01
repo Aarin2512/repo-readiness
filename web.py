@@ -3,6 +3,7 @@ import requests
 from dotenv import load_dotenv
 from google import genai
 import time
+import os
 import json
 
 
@@ -45,7 +46,7 @@ if st.button("Check"):
             files_response = None
         
         
-        if files_response.status_code == 200:
+        if files_response is not None and files_response.status_code == 200:
             names = []
             folders = []
             for item in files_response.json():
@@ -169,7 +170,7 @@ if "brief" in st.session_state and st.button("Save as sample"):
     sample = {key: st.session_state.get(key) for key in ["brief", "questions", "code"]}
     with open("sample.json", "w") as f:
         json.dump(sample, f)
-    st.success("Sample saved.")
+        st.success(f"Sample saved to: {os.path.abspath('sample.json')}")
 
 if st.button("Show saved sample"):
     try:
