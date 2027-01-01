@@ -3,6 +3,7 @@ import requests
 from dotenv import load_dotenv
 from google import genai
 import time
+import json
 
 
 load_dotenv(override=True)
@@ -35,8 +36,15 @@ if st.button("Check"):
         owner = parts[-2]
         repo = parts[-1]
         url = f"https://api.github.com/repos/{owner}/{repo}"
-        files_response = requests.get(url + "/contents", timeout=10)
-
+        
+        
+        try:
+            files_response = requests.get(url + "/contents", timeout=10)
+        except requests.RequestException:
+            st.error("Could not reach GitHub. Try the saved sample below.")
+            files_response = None
+        
+        
         if files_response.status_code == 200:
             names = []
             folders = []
@@ -115,6 +123,24 @@ if st.button("Check"):
                     commits.append(f"{c['sha'][:7]}: {message}")
 
 
+            ci_response = requests.get(url + "/contents/.github/workflows", timeout=10)
+            has_ci = ci_response.status_code == 200
+
+            readme_note = "No README found"
+            for item in files_response.json():
+                if item["name"].lower() == "readme.md":
+                    text = requests.get(item["download_url"], timeout=10).text.lower()
+                    if len(text) > 300 and ("install" in text or "run" in text):
+                        readme_note = "Has some detail and mentions how to run or install"
+                    else:
+                        readme_note = "Needs more detail or setup steps"
+
+            short_count = 0
+            if commits_response.status_code == 200:
+                for c in commits_response.json():
+                    if len(c["commit"]["message"]) < 10:
+                        short_count += 1
+
             st.session_state["brief"] = {
                 "score": score,
                 "README": has_readme,
@@ -122,12 +148,39 @@ if st.button("Check"):
                 "Tests": has_tests,
                 "next": next_step,
                 "files": [item["name"] for item in files_response.json()],
-                "commits": commits
+                "commits": commits,
+                "ci": has_ci,
+                "readme_note": readme_note,
+                "short": short_count
             }
-        else:
-            st.error(f"Could not read the repo. Error: {files_response.status_code}")
+        
+        
+        elif files_response is not None:
+            if files_response.status_code == 404:
+                st.error("Repo not found. It may be private, empty or misspelled.")
+            elif files_response.status_code in [403, 429]:
+                st.error("GitHub limit reached. Try later or use the saved sample.")
+            else:
+                st.error(f"GitHub error: {files_response.status_code}")
     else:
         st.error("Please paste a link like https://github.com/name/project")
+
+if "brief" in st.session_state and st.button("Save as sample"):
+    sample = {key: st.session_state.get(key) for key in ["brief", "questions", "code"]}
+    with open("sample.json", "w") as f:
+        json.dump(sample, f)
+    st.success("Sample saved.")
+
+if st.button("Show saved sample"):
+    try:
+        with open("sample.json") as f:
+            st.session_state.update(json.load(f))
+        st.info("This is a saved sample, not a live check.")
+    except FileNotFoundError:
+        st.error("No sample saved yet.")
+
+
+
 
 if "brief" in st.session_state:
     brief = st.session_state["brief"]
@@ -136,6 +189,12 @@ if "brief" in st.session_state:
         st.write(name, "✅" if brief[name] else "❌")
     st.info(brief["next"])
 
+    
+    st.write("CI workflow:", "✅" if brief["ci"] else "❌")
+    st.write("README clarity:", brief["readme_note"])
+    st.write("Commit messages under 10 characters:", brief["short"])
+    
+    
     st.subheader("Evidence")
     st.write("Top-level files checked:", ", ".join(brief["files"]))
     st.write("Latest commits:")
