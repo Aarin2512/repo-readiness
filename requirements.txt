@@ -1,1 +1,4 @@
-requests 
+requests
+python-dotenv
+google-genai
+streamlit
