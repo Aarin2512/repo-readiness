@@ -4,18 +4,21 @@ from dotenv import load_dotenv
 from google import genai
 import time
 
+
+load_dotenv(override=True)
+client = genai.Client()
+
+MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
 def ask_ai(prompt):
-    for attempt in range(3):
+    last_error = None
+    for model in MODELS:
         try:
-            return client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=prompt
-            )
-        except Exception:
-            if attempt == 2:
-                raise
-            print("AI is busy, trying again...")
-            time.sleep(5)
+            return client.models.generate_content(model=model, contents=prompt)
+        except Exception as error:
+            last_error = error
+            time.sleep(2)
+    raise last_error
 
 
 st.title("Repo Readiness")
@@ -24,6 +27,8 @@ st.write("Is your repo really ready? Check your score.")
 link = st.text_input("Paste your GitHub repo link")
 
 if st.button("Check"):
+    st.session_state.pop("brief", None)
+    st.session_state.pop("questions", None)
     parts = link.strip().rstrip("/").split("/")
 
     if "github.com" in link and len(parts) >= 2:
@@ -65,8 +70,8 @@ if st.button("Check"):
                     for line in reply.text.splitlines():
                         if line.strip().endswith("?"):
                             questions.append(line.strip())
-                except Exception:
-                    pass
+                except Exception as error:
+                    st.caption(f"AI error: {error}")
 
             if not questions:
                 st.warning("AI questions are unavailable. Showing sample questions.")
@@ -89,14 +94,33 @@ if st.button("Check"):
             if has_tests:
                 score += 35
 
-            st.metric("Readiness score", f"{score}/100")
-            st.write("README:", "✅" if has_readme else "❌")
-            st.write("Dependencies:", "✅" if has_dependencies else "❌")
-            st.write("Tests:", "✅" if has_tests else "❌")
+            if not has_readme:
+                next_step = "Add a README explaining your project."
+            elif not has_dependencies:
+                next_step = "Add a dependency file such as requirements.txt."
+            elif not has_tests:
+                next_step = "Add a tests folder."
+            else:
+                next_step = "All basic checks passed."
+
+            st.session_state["brief"] = {
+                "score": score,
+                "README": has_readme,
+                "Dependencies": has_dependencies,
+                "Tests": has_tests,
+                "next": next_step
+            }
         else:
             st.error(f"Could not read the repo. Error: {files_response.status_code}")
     else:
         st.error("Please paste a link like https://github.com/name/project")
+
+if "brief" in st.session_state:
+    brief = st.session_state["brief"]
+    st.metric("Readiness score", f"{brief['score']}/100")
+    for name in ["README", "Dependencies", "Tests"]:
+        st.write(name, "✅" if brief[name] else "❌")
+    st.info(brief["next"])
 
 
 for i, question in enumerate(st.session_state.get("questions", [])):
